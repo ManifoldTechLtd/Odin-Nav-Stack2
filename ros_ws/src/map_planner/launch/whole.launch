@@ -31,9 +31,9 @@
   <arg name="sliding_map_cell_decay_sec" default="8.0" />
   <arg name="sliding_map_footprint_radius_m" default="0.35" />
   <!-- cloud_slam 帧间滤波：off 不启动；shadow 仅旁路对比；
-       on 由 start_map_planner.sh 同时把 scan_cloud_topic 切到 /odin1/cloud_filtered -->
+       on 同时把 scan_cloud_topic 切到 /odin1/cloud_filtered -->
   <arg name="cloud_filter_mode" default="off" />
-  <arg name="scan_cloud_topic" default="/odin1/cloud_slam" />
+  <arg name="scan_cloud_topic" default="$(eval '/odin1/cloud_filtered' if arg('cloud_filter_mode') == 'on' else '/odin1/cloud_slam')" />
 
   <!-- Map Server -->
   <node pkg="map_server" type="map_server" name="map_server" output="screen"
@@ -70,17 +70,10 @@
   <!-- Unitree Control -->
   <node pkg="unitree_control" type="unitree_vel_controller" name="vel_to_sdk"/>
 
-  <!-- cloud_slam 帧间滤波（SW01 语义：精确时间戳 TF，查不到原样透传） -->
+  <!-- cloud_slam 体素持久性 + 近场盲区滤波（对齐 ROS 2 odin_cloud_filter.yaml） -->
   <node pkg="map_planner" type="odin_slam_temporal_filter.py" name="odin_cloud_temporal_filter"
         output="screen" if="$(eval arg('cloud_filter_mode') in ['shadow','on'])">
-    <param name="input_topic" value="/odin1/cloud_slam" />
-    <param name="output_topic" value="/odin1/cloud_filtered" />
-    <param name="fixed_frame" value="odom" />
-    <param name="reference_frame" value="lidar" />
-    <param name="expected_input_frame" value="odom" />
-    <param name="roi_radius_m" value="0.8" />
-    <param name="voxel_size_m" value="0.03" />
-    <param name="min_range_drop_m" value="0.10" />
+    <rosparam file="$(find map_planner)/config/odin_cloud_filter.yaml" command="load" />
   </node>
 
   <!-- Pointcloud to LaserScan -->

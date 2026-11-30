@@ -1,191 +1,294 @@
-#!/usr/bin/env python3
-"""SW01 cloud_slam geometric temporal filter core (ROS-independent, NumPy only)."""
+# Copyright 2026 Manifold Tech Ltd.(www.manifoldtech.com.co)
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#   http://www.apache.org/licenses/LICENSE-2.0
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Voxel-persistence and near-field blind-spot point cloud filter core (pure NumPy + 16-byte PointCloud2 packing).
+
+- Voxel key: q = floor(xyz * (1.0 / res)), key = (q.x + 2^20) << 42 | (q.y + 2^20) << 21 | (q.z + 2^20)
+- Frame set and sliding window count: tracks unique voxels for (active & ~near) points across a FIFO window;
+  points with count(v) >= persist are classified as persistent.
+- Outputs:
+  * cloud_filtered: persistent & ~near (preserves original rgb)
+  * cloud_single_shot: ~persistent & ~near (red 0x00FF0000)
+  * cloud_near: near (yellow 0x00FFFF00)
+"""
+
 import numpy as np
 
+try:
+    from sensor_msgs.msg import PointCloud2, PointField
+except ImportError:
+    PointCloud2 = None
+    PointField = None
 
-def _voxel_keys(xyz, size):
-    q = np.floor(xyz / size).astype(np.int64) + (1 << 20)
+FLOAT32 = PointField.FLOAT32 if PointField is not None else 7
+
+COLOR_NEAR_UINT32 = np.uint32(0x00FFFF00)
+COLOR_SINGLE_SHOT_UINT32 = np.uint32(0x00FF0000)
+COLOR_DEFAULT_UINT32 = np.uint32(0x00FFFFFF)
+
+COLOR_NEAR_RGB_F32 = COLOR_NEAR_UINT32.view(np.float32)
+COLOR_SINGLE_SHOT_RGB_F32 = COLOR_SINGLE_SHOT_UINT32.view(np.float32)
+COLOR_DEFAULT_RGB_F32 = COLOR_DEFAULT_UINT32.view(np.float32)
+
+OUTPUT_FIELDS = (
+    [
+        PointField(name="x", offset=0, datatype=FLOAT32, count=1),
+        PointField(name="y", offset=4, datatype=FLOAT32, count=1),
+        PointField(name="z", offset=8, datatype=FLOAT32, count=1),
+        PointField(name="rgb", offset=12, datatype=FLOAT32, count=1),
+    ]
+    if PointField is not None
+    else []
+)
+
+
+def unpack_cloud(msg):
+    """Read x/y/z and optional rgb (as uint32 bits) from a PointCloud2 message."""
+    width = int(msg.width)
+    height = int(msg.height)
+    n = width * height
+    step = int(msg.point_step)
+    row_step = int(msg.row_step) if int(msg.row_step) > 0 else width * step
+    raw = np.frombuffer(msg.data, dtype=np.uint8)
+    if step < 12 or row_step < width * step or raw.size < height * row_step:
+        return None
+    off = {f.name: int(f.offset) for f in msg.fields}
+    if not all(k in off for k in ("x", "y", "z")):
+        return None
+    if n == 0:
+        return np.empty((0, 3), dtype=np.float32), np.empty(0, dtype=np.uint32)
+    endian = ">" if msg.is_bigendian else "<"
+    dt = np.dtype({
+        "names": ["x", "y", "z", "rgb"],
+        "formats": [f"{endian}f4", f"{endian}f4", f"{endian}f4", f"{endian}u4"],
+        "offsets": [off["x"], off["y"], off["z"], off.get("rgb", off["x"])],
+        "itemsize": step,
+    })
+    if raw.size == n * step:
+        arr = raw.view(dt)
+    else:
+        rows = raw[:height * row_step].reshape(height, row_step)
+        payload = np.ascontiguousarray(rows[:, :width * step]).reshape(-1)
+        arr = payload.view(dt)
+    xyz = np.stack([arr["x"], arr["y"], arr["z"]], axis=1).astype(np.float32)
+    rgb = arr["rgb"].astype(np.uint32, copy=True) if "rgb" in off else np.full(n, 0xFFFFFF, dtype=np.uint32)
+    return xyz, rgb
+
+
+def parse_pointcloud_xyz_rgb(msg):
+    """Read (xyz, rgb_f32) from PointCloud2 or raise ValueError."""
+    data = unpack_cloud(msg)
+    if data is None:
+        raise ValueError("PointCloud2 missing valid x/y/z fields or invalid byte length")
+    xyz, rgb_u32 = data
+    return xyz, rgb_u32.view(np.float32)
+
+
+def pack_cloud(header, xyz, rgb):
+    """Pack xyz (N, 3) and rgb (uint32 or float32) into a 16-byte/point PointCloud2 message."""
+    if PointCloud2 is None:
+        raise ImportError("sensor_msgs.msg is required to pack PointCloud2")
+    xyz = np.asarray(xyz, dtype=np.float32)
+    if xyz.ndim != 2 or xyz.shape[1] != 3:
+        raise ValueError("xyz must have shape (N, 3)")
+    n = int(xyz.shape[0])
+    data = np.empty((n, 4), dtype=np.float32)
+    if n > 0:
+        data[:, :3] = xyz
+        rgb_arr = np.asarray(rgb)
+        if np.issubdtype(rgb_arr.dtype, np.floating):
+            data[:, 3] = rgb_arr.astype(np.float32)
+        else:
+            data[:, 3] = rgb_arr.astype(np.uint32).view(np.float32)
+    msg = PointCloud2()
+    msg.header = header
+    msg.height = 1
+    msg.width = n
+    msg.fields = list(OUTPUT_FIELDS)
+    msg.is_bigendian = False
+    msg.point_step = 16
+    msg.row_step = 16 * n
+    msg.is_dense = True
+    msg.data = data.tobytes()
+    return msg
+
+
+pack_xyz_rgb_cloud = pack_cloud
+
+
+def voxel_keys(xyz, res):
+    q = np.floor(np.asarray(xyz) * (1.0 / res)).astype(np.int64)
+    q += 1 << 20
+    np.clip(q, 0, (1 << 21) - 1, out=q)
     return (q[:, 0] << 42) | (q[:, 1] << 21) | q[:, 2]
 
 
-def _bin_keys(points, bin_rad):
-    azimuth = np.arctan2(points[:, 1], points[:, 0])
-    elevation = np.arctan2(points[:, 2], np.hypot(points[:, 0], points[:, 1]))
-    ia = np.floor((azimuth + np.pi) / bin_rad).astype(np.int64)
-    ie = np.floor((elevation + np.pi / 2.0) / bin_rad).astype(np.int64)
-    return (ia << 20) | ie
+class PersistVoxelFilter:
+    """Voxel-persistence and near-field blind-spot point cloud filter core."""
 
+    def __init__(self, res=0.02, window=5, persist=2,
+                 near_radius=0.5, active_radius=2.0):
+        if not np.isfinite([res, near_radius, active_radius]).all():
+            raise ValueError("res, near_radius, active_radius must be finite")
+        if res <= 0.0:
+            raise ValueError("res must be > 0")
+        if (isinstance(window, bool) or isinstance(persist, bool)
+                or int(window) != window or int(persist) != persist):
+            raise ValueError("window and persist must be integers")
+        window = int(window)
+        persist = int(persist)
+        if window < 2:
+            raise ValueError("window must be >= 2")
+        if persist < 2 or persist > window:
+            raise ValueError("persist must be >= 2 and <= window")
+        if near_radius > 0.0 and active_radius > 0.0 and active_radius < near_radius:
+            raise ValueError("active_radius must be >= near_radius when both are > 0")
 
-def _rotation_deg(transform):
-    trace = transform[0, 0] + transform[1, 1] + transform[2, 2]
-    return np.degrees(np.arccos(np.clip((trace - 1.0) / 2.0, -1.0, 1.0)))
-
-
-def _norm_sq(points):
-    return np.einsum("ij,ij->i", points, points)
-
-
-def _transform(points, rotation, translation):
-    x, y, z = points[:, 0], points[:, 1], points[:, 2]
-    return np.column_stack((
-        x * rotation[0, 0] + y * rotation[1, 0] + z * rotation[2, 0],
-        x * rotation[0, 1] + y * rotation[1, 1] + z * rotation[2, 1],
-        x * rotation[0, 2] + y * rotation[1, 2] + z * rotation[2, 2],
-    )) + translation
-
-
-class SlamVoxelFilter:
-    def __init__(self, roi_radius_m=0.8, voxel_size_m=0.03,
-                 min_range_drop_m=0.10, angular_bin_deg=0.5,
-                 max_frame_gap_sec=0.30, pose_jump_m=0.5, pose_jump_deg=30.0):
-        values = {
-            "roi_radius_m": roi_radius_m,
-            "voxel_size_m": voxel_size_m,
-            "min_range_drop_m": min_range_drop_m,
-            "angular_bin_deg": angular_bin_deg,
-            "max_frame_gap_sec": max_frame_gap_sec,
-            "pose_jump_m": pose_jump_m,
-            "pose_jump_deg": pose_jump_deg,
-        }
-        for name, value in values.items():
-            if not np.isfinite(value) or value <= 0.0:
-                raise ValueError("%s must be finite and > 0" % name)
-        self.roi_radius_m = float(roi_radius_m)
-        self.voxel_size_m = float(voxel_size_m)
-        self.min_range_drop_m = float(min_range_drop_m)
-        self.bin_rad = np.deg2rad(float(angular_bin_deg))
-        self.max_frame_gap_sec = float(max_frame_gap_sec)
-        self.pose_jump_m = float(pose_jump_m)
-        self.pose_jump_deg = float(pose_jump_deg)
-        self._prev_xyz = None
-        self._prev_stamp_ns = None
-        self._prev_sensor_to_fixed = None
-        self._total_removed = 0
+        self.res = float(res)
+        self.window = window
+        self.persist = persist
+        self.near_radius = float(near_radius) if near_radius > 0.0 else 0.0
+        self.active_radius = float(active_radius) if active_radius > 0.0 else 0.0
+        self.history = []
 
     def reset(self):
-        self._prev_xyz = None
-        self._prev_stamp_ns = None
-        self._prev_sensor_to_fixed = None
+        self.history.clear()
 
-    def process(self, xyz, sensor_to_fixed, stamp_ns=None, enabled=True):
-        xyz = np.asarray(xyz, dtype=np.float64)
+    @staticmethod
+    def validate_pose(matrix):
+        matrix = np.asarray(matrix, dtype=np.float64)
+        if matrix.shape != (4, 4) or not np.isfinite(matrix).all():
+            raise ValueError("sensor_to_fixed must be a finite 4x4 rigid transform")
+        rotation = matrix[:3, :3]
+        if (not np.allclose(matrix[3], [0, 0, 0, 1], atol=1e-7, rtol=0)
+                or not np.allclose(rotation.T @ rotation, np.eye(3), atol=1e-5, rtol=0)
+                or not np.isclose(np.linalg.det(rotation), 1.0, atol=1e-5)):
+            raise ValueError("sensor_to_fixed must contain a proper rotation")
+        return matrix
+
+    voxel_keys = staticmethod(voxel_keys)
+
+    def classify(self, xyz, odom_xy=None, enabled=True):
+        """Return (filtered_mask, single_shot_mask, near_mask, stats) matching the length of xyz."""
+        xyz = np.asarray(xyz)
         if xyz.ndim != 2 or xyz.shape[1] != 3:
             raise ValueError("xyz must have shape (N, 3)")
-        count = len(xyz)
-        stats = {
-            "input_points": count,
-            "valid_points": 0,
-            "roi_points": 0,
-            "kept_roi_points": 0,
-            "sudden_near_points": 0,
-            "removed_points": 0,
-            "total_removed_points": self._total_removed,
-            "warmup": False,
-            "reset_reason": "",
-        }
+        n_total = int(xyz.shape[0])
+        with np.errstate(invalid="ignore"):
+            finite = np.isfinite(xyz).all(axis=1)
+        finite_idx = np.flatnonzero(finite)
+        n = int(finite_idx.size)
+
+        filtered_mask = np.zeros(n_total, dtype=bool)
+        single_shot_mask = np.zeros(n_total, dtype=bool)
+        near_mask = np.zeros(n_total, dtype=bool)
+
         if not enabled:
             self.reset()
-            stats["warmup"] = True
-            stats["reset_reason"] = "disabled"
-            return np.ones(count, dtype=bool), stats
+            filtered_mask[finite_idx] = True
+            stats = dict(
+                input_points=n_total,
+                valid_points=n,
+                near_points=0,
+                tracked_points=0,
+                far_points=n,
+                persistent_points=0,
+                single_shot_points=0,
+                filtered_points=n,
+                removed_points=0,
+                roi_points=0,
+                kept_roi_points=0,
+                window_frames=0,
+                unique_window_voxels=0,
+                has_odom=odom_xy is not None,
+                warmup=True,
+                reset_reason="",
+            )
+            return filtered_mask, single_shot_mask, near_mask, stats
 
-        transform = np.asarray(sensor_to_fixed, dtype=np.float64)
-        if transform.shape != (4, 4) or not np.isfinite(transform).all():
-            self.reset()
-            stats["warmup"] = True
-            stats["reset_reason"] = "invalid_transform"
-            return np.ones(count, dtype=bool), stats
-
-        valid = np.isfinite(xyz).all(axis=1) & (_norm_sq(xyz) > 0.0025)
-        stats["valid_points"] = int(valid.sum())
-
-        if self._prev_xyz is None:
-            self._store(xyz, transform, stamp_ns)
-            stats["warmup"] = True
-            stats["reset_reason"] = "first_frame"
-            return np.ones(count, dtype=bool), stats
-
-        if stamp_ns is not None and self._prev_stamp_ns is not None:
-            dt = (stamp_ns - self._prev_stamp_ns) / 1e9
-            if dt <= 0.0:
-                return self._restart(xyz, transform, stamp_ns, stats, "non_monotonic_stamp")
-            if dt > self.max_frame_gap_sec:
-                return self._restart(xyz, transform, stamp_ns, stats, "frame_gap")
-
-        delta = np.linalg.inv(self._prev_sensor_to_fixed) @ transform
-        if (np.linalg.norm(delta[:3, 3]) > self.pose_jump_m
-                or _rotation_deg(delta) > self.pose_jump_deg):
-            return self._restart(xyz, transform, stamp_ns, stats, "pose_jump")
-
-        to_sensor = np.linalg.inv(transform)
-        with np.errstate(invalid="ignore"):
-            current = _transform(xyz, to_sensor[:3, :3], to_sensor[:3, 3])
-            previous = _transform(self._prev_xyz, to_sensor[:3, :3], to_sensor[:3, 3])
-
-        horizontal = np.hypot(current[:, 0], current[:, 1])
-        roi = valid & (current[:, 0] > 0.0) & (horizontal <= self.roi_radius_m)
-        stats["roi_points"] = int(roi.sum())
-        if not roi.any():
-            self._store(xyz, transform, stamp_ns)
-            return np.ones(count, dtype=bool), stats
-
-        previous_valid = (np.isfinite(self._prev_xyz).all(axis=1)
-                          & (_norm_sq(self._prev_xyz) > 0.0025))
-        previous_keys = np.sort(_voxel_keys(self._prev_xyz[previous_valid], self.voxel_size_m))
-        current_keys = _voxel_keys(xyz[roi], self.voxel_size_m)
-        if len(previous_keys):
-            position = np.searchsorted(previous_keys, current_keys)
-            clipped = np.clip(position, 0, len(previous_keys) - 1)
-            voxel_hit = (position < len(previous_keys)) & (previous_keys[clipped] == current_keys)
+        has_odom = odom_xy is not None
+        pts = xyz[finite_idx]
+        if has_odom:
+            ox, oy = float(odom_xy[0]), float(odom_xy[1])
+            if not (np.isfinite(ox) and np.isfinite(oy)):
+                raise ValueError("odom_xy must be finite")
+            if n > 0:
+                d = pts[:, :2].astype(np.float64) - np.array([ox, oy], dtype=np.float64)
+                d2 = np.einsum("ij,ij->i", d, d)
+                near = d2 < (self.near_radius ** 2) if self.near_radius > 0.0 else np.zeros(n, dtype=bool)
+                active = d2 <= (self.active_radius ** 2) if self.active_radius > 0.0 else np.ones(n, dtype=bool)
+            else:
+                near = np.zeros(0, dtype=bool)
+                active = np.ones(0, dtype=bool)
         else:
-            voxel_hit = np.zeros(len(current_keys), dtype=bool)
+            near = np.zeros(n, dtype=bool)
+            active = np.ones(n, dtype=bool)
 
-        previous_ranges = np.sqrt(_norm_sq(previous))
-        direction_valid = previous_valid & np.isfinite(previous).all(axis=1)
-        previous_points = previous[direction_valid]
-        previous_ranges = previous_ranges[direction_valid]
-        previous_bins = _bin_keys(previous_points, self.bin_rad)
-        if len(previous_bins):
-            order = np.argsort(previous_bins)
-            sorted_bins = previous_bins[order]
-            sorted_ranges = previous_ranges[order]
-            starts = np.flatnonzero(np.r_[True, sorted_bins[1:] != sorted_bins[:-1]])
-            unique_bins = sorted_bins[starts]
-            nearest = np.minimum.reduceat(sorted_ranges, starts)
+        tracked = active & ~near
+        idx = np.flatnonzero(tracked)
+        persistent = np.ones(n, dtype=bool)
+        if idx.size:
+            keys = voxel_keys(pts[idx], self.res)
+            self.history.append(np.unique(keys))
+            while len(self.history) > self.window:
+                self.history.pop(0)
+            uniq, hits = np.unique(np.concatenate(self.history), return_counts=True)
+            pos = np.minimum(np.searchsorted(uniq, keys), uniq.size - 1)
+            count = np.where(uniq[pos] == keys, hits[pos], 0)
+            persistent[idx] = count >= self.persist
+            unique_window_voxels = int(uniq.size)
         else:
-            unique_bins = np.empty(0, dtype=np.int64)
-            nearest = np.empty(0, dtype=np.float64)
+            self.history.append(np.empty(0, dtype=np.int64))
+            while len(self.history) > self.window:
+                self.history.pop(0)
+            non_empty = [s for s in self.history if s.size > 0]
+            unique_window_voxels = int(np.unique(np.concatenate(non_empty)).size) if non_empty else 0
 
-        current_roi = current[roi]
-        current_ranges = np.sqrt(_norm_sq(current_roi))
-        current_bins = _bin_keys(current_roi, self.bin_rad)
-        if len(unique_bins):
-            position = np.searchsorted(unique_bins, current_bins)
-            clipped = np.clip(position, 0, len(unique_bins) - 1)
-            supported = (position < len(unique_bins)) & (unique_bins[clipped] == current_bins)
-            sudden = supported & ((nearest[clipped] - current_ranges) >= self.min_range_drop_m)
-        else:
-            sudden = np.zeros(len(current_bins), dtype=bool)
+        keep = persistent & ~near
+        single = ~persistent & ~near
 
-        delete = ~voxel_hit & sudden
-        stats["sudden_near_points"] = int(sudden.sum())
-        stats["removed_points"] = int(delete.sum())
-        stats["kept_roi_points"] = stats["roi_points"] - stats["removed_points"]
-        self._total_removed += int(delete.sum())
-        stats["total_removed_points"] = self._total_removed
+        filtered_mask[finite_idx[keep]] = True
+        single_shot_mask[finite_idx[single]] = True
+        near_mask[finite_idx[near]] = True
 
-        keep = np.ones(count, dtype=bool)
-        keep[np.flatnonzero(roi)[delete]] = False
-        self._store(xyz, transform, stamp_ns)
-        return keep, stats
+        near_count = int(near.sum())
+        tracked_count = int(idx.size)
+        far_count = int((~active & ~near).sum())
+        single_count = int(single.sum())
+        persistent_count = tracked_count - single_count
+        kept_count = int(keep.sum())
 
-    def _restart(self, xyz, transform, stamp_ns, stats, reason):
-        self._store(xyz, transform, stamp_ns)
-        stats["warmup"] = True
-        stats["reset_reason"] = reason
-        return np.ones(len(xyz), dtype=bool), stats
+        stats = dict(
+            input_points=n_total,
+            valid_points=n,
+            near_points=near_count,
+            tracked_points=tracked_count,
+            far_points=far_count,
+            persistent_points=persistent_count,
+            single_shot_points=single_count,
+            filtered_points=kept_count,
+            removed_points=near_count + single_count,
+            roi_points=near_count + tracked_count,
+            kept_roi_points=persistent_count,
+            window_frames=len(self.history),
+            unique_window_voxels=unique_window_voxels,
+            has_odom=has_odom,
+            warmup=len(self.history) < self.persist,
+            reset_reason="",
+        )
+        return filtered_mask, single_shot_mask, near_mask, stats
 
-    def _store(self, xyz, transform, stamp_ns):
-        self._prev_xyz = xyz.copy()
-        self._prev_sensor_to_fixed = transform.copy()
-        self._prev_stamp_ns = stamp_ns
+    def process(self, xyz, odom_xy=None, enabled=True):
+        filtered_mask, _, _, stats = self.classify(xyz, odom_xy=odom_xy, enabled=enabled)
+        return filtered_mask, stats
+
+
+SlamVoxelFilter = PersistVoxelFilter
