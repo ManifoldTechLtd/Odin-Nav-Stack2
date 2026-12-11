@@ -31,6 +31,13 @@
 - **双运行时**：同一套代码可运行在 **ROS1 Noetic** 和 **ROS2 Jazzy** 上
 
 <p align="center">
+  <strong>3D 导航演示</strong><br>
+  Odin1 实时点云、占据 / 膨胀体素、规划路径与机器人相机画面，全部在 ONS2 网页控制台内同屏呈现。
+</p>
+
+https://github.com/user-attachments/assets/ad3a9367-d073-468c-be99-118aa2e0c04f
+
+<p align="center">
   <img src="figures/ons2_architecture.png" alt="ONS2 系统架构总览" width="100%">
 </p>
 

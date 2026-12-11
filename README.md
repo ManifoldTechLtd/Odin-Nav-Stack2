@@ -31,6 +31,13 @@
 - **Dual runtime**: the same codebase runs on **ROS1 Noetic** and **ROS2 Jazzy**
 
 <p align="center">
+  <strong>3D Navigation Demo</strong><br>
+  Live Odin1 point cloud, occupancy / inflation voxels, planned path and robot camera feeds — all in the ONS2 web console.
+</p>
+
+https://github.com/user-attachments/assets/ad3a9367-d073-468c-be99-118aa2e0c04f
+
+<p align="center">
   <img src="figures/ons2_architecture.png" alt="ONS2 System Architecture Overview" width="100%">
 </p>
 
