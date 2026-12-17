@@ -29,6 +29,7 @@
 - **多航点自主巡逻**，具备动态避障能力和远程监控能力
 - **自然语言控制**与**视觉语言模型（VLM）**场景理解
 - **双运行时**：同一套代码可运行在 **ROS1 Noetic** 和 **ROS2 Jazzy** 上
+- **无需真实机器人即可运行**：配套开源 Isaac Sim 6.2 仿真器（[MT-Real2Sim v0.2.0](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)），开箱自带含楼梯、平地、斜坡、障碍物的 RM 比赛场地，零真机一键验证整套 ONS2 导航与避障算法——详见[仿真指南](docs/simulation/04_simulation.zh-CN.md)
 
 <p align="center">
   <strong>3D 导航演示</strong><br>
@@ -58,6 +59,8 @@ https://github.com/user-attachments/assets/ad3a9367-d073-468c-be99-118aa2e0c04f
 
 ## 1.2 新增内容
 
+- **[2026-12-17] 新增 Isaac Sim 6.2 仿真器支持（`MT-Real2Sim v0.2.0`）——无需拥有真实机器人，一键运行 ONS2**  
+  配套 [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) 开源仿真器，支持中英文 Web 控制台（`:8766`）一键启动、Go2 四足 / RoboMaster 差速车切换、Odin1 彩色点云与深度感知闭环，并默认自带含楼梯、平地、斜坡、障碍物的 RM 比赛场地 `.usdz`。完整接入与使用文档见 [04 · 仿真指南](docs/simulation/04_simulation.zh-CN.md)。
 - **[2026-11-26] ONS2 完成与 Isaac Sim 仿真器适配——没有机器人也能在仿真中跑算法**  
   整套导航栈已完成对 Real2Sim 桥接的适配，规划、控制与任务流程都可以先在仿真中开发和验证，再上实机。详见[仿真指南](docs/simulation/04_simulation.zh-CN.md) 与 [Real2Sim 教程](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)。
 - **[2026-11-20] 内置 ONS2 Web 控制端（`:18090`）**  
@@ -103,7 +106,7 @@ https://github.com/user-attachments/assets/ad3a9367-d073-468c-be99-118aa2e0c04f
 
 真机不需要修改：共享 launch 只新增 `use_sim_time` 参数（默认 false）；控制台新增 `--use-sim-time`（默认不启用）；规划器、控制器和导航调参代码零改动。仿真 profile 和脚本是独立文件，真机启动器不引用。
 
-完整步骤、航点、故障排查见 [04 · Simulation](docs/simulation/04_simulation.zh-CN.md)。
+**无需拥有实体机器人**：拉取配套仿真器 [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)（`v0.2.0`，Isaac Sim 6.2），通过中英文 Web 控制台（`:8766`）即可在默认自带的 RM 比赛场地（含楼梯、平地、斜坡、障碍物）中一键运行 ONS2 导航与避障。完整安装、链接、航点与排障步骤见 [04 · 仿真指南](docs/simulation/04_simulation.zh-CN.md)。
 
 # 2. 支持的平台
 
@@ -364,7 +367,7 @@ bash scripts/ons2_sw01.sh --map=NAME  # ASTRALL SW01 (ROS2，或你自己的机�
 | **向 VLM 提问场景理解问题** | [VLM 场景理解](#54-vlm-场景理解) |
 | **了解架构与模块数据流** | [系统架构](docs/architecture/ONS2_ARCHITECTURE.md) · [模块数据流](docs/architecture/MODULE_DATAFLOW.md) |
 | **扫描现场并建导航地图**（Q9000 / Odin1） | [建图教程](docs/map-tutorial/map-tutorial.zh-CN.md) · [`pcd_to_pgm.py`](scripts/map_processing/pcd_to_pgm.py) |
-| **在仿真中复现场景**（Real2Sim） | [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) |
+| **在仿真中复现场景 / 无真机运行 ONS2**（Real2Sim） | [04 · 仿真指南](docs/simulation/04_simulation.zh-CN.md) · [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) |
 | **用 Docker 部署**（Jetson，ROS1） | [docker/docker-compose.yml](docker/docker-compose.yml) |
 
 > **中英文档：** 本仓所有指南都提供 `*.zh-CN.md` 中文版与英文版同目录并排（使用指南、调参指南、

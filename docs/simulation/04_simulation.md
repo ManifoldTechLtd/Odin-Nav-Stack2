@@ -1,11 +1,21 @@
 # Running ONS2 in the Isaac Sim (MT-Real2Sim)
 
-This is the single source of truth for running ONS2 against the Isaac simulator.
-The simulator repository is
-[MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial); integration
-assets live in its `integrations/ons2/` directory.
+> **No physical robot required**: you can deploy, test, and tune the full ONS2 navigation stack in photorealistic 1:1 3DGS environments directly on a workstation using our companion Isaac Sim 6.2 simulator ([MT-Real2Sim-Tutorial `v0.2.0`](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)). A default **RM competition arena `.usdz`** scene (stairs, flat ground, slopes/ramps, obstacles) is included out of the box.
 
-> Status: ROS 2 (Jazzy) is verified end-to-end (3- and 5-waypoint missions `COMPLETED`).
+This is the single source of truth for running ONS2 against the Isaac simulator.
+
+### Simulator Links & Documentation
+
+| Resource | Link |
+|---|---|
+| Simulator Repository (`master` / `v0.2.0`) | <https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial> |
+| Simulator Quick Start & Architecture (EN / 中文) | [README.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/README.md) · [README.zh-CN.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/README.zh-CN.md) |
+| ROS Topic & TF Interface Contract | [simulation-interface.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/simulation-interface.md) |
+| Scan Your Own Site (ManifoldTech Q9000 + MindCloudX AI) | [q9000-scanning-guide.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/q9000-scanning-guide.md) |
+| Robot Switching & Parameter Customization | [robot-customization.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/robot-customization.md) |
+| Scene Conversion, Tuning & Troubleshooting | [tuning-and-maintenance.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/tuning-and-maintenance.md) |
+
+> Status: ROS 2 (Jazzy) is verified end-to-end on Isaac Sim 6.2 (`MT-Real2Sim v0.2.0`, Go2 quadruped & RoboMaster differential sentry, multi-waypoint missions `COMPLETED`).
 > ROS 1 (Noetic) bridge support is implemented in the simulator; the Noetic-side launch and
 > the NeuPAN Python 3.10 sidecar are not yet validated.
 
@@ -48,17 +58,15 @@ Isaac Sim (TCP:9090, msgpack)
 
 The TF chain is identical to the real Go2:
 `map→odom→imu→odin1_base_link→base_link`. See
-[simulation-interface.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/v2/docs/simulation-interface.md)
+[simulation-interface.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/simulation-interface.md)
 (or `docs/simulation-interface.md` in a local simulator checkout).
 
 ## 3. Prerequisites
 
-* Simulator checkout of `MT-Real2Sim-Tutorial` branch `v2` (or the integration branch) with
-  the Isaac image `r2s2r-isaac:5.1.0`.
-* A scene directory containing `office_0923.usdz` (not redistributed; set `DATASET_DIR`).
-* Docker + NVIDIA container toolkit.
-* ONS2 checkout (this repository). The simulator expects it next to itself
-  (`../Odin-Nav-Stack2` by default, override with `--ons2-root`).
+* Simulator checkout of [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) (`master`, `v0.2.0`+) with Isaac Sim 6.2 image `r2s2r-isaac:6.2.0` (verified on NVIDIA RTX 5080; other NVIDIA RTX GPUs supported by Isaac Sim 6.2 also work).
+* Scene assets in `DATASET_DIR`: start immediately with the bundled **RM competition arena** (`inspection_rm_v2_gaussroot.usdz`, featuring stairs, flat ground, slopes, and obstacles), or scan your own site with **ManifoldTech Q9000 + MindCloudX AI** ([guide](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/q9000-scanning-guide.md)).
+* Docker + Docker Compose v2 + `nvidia-container-toolkit`.
+* ONS2 checkout (this repository) placed next to the simulator (`../Odin-Nav-Stack2` by default, or set `ONS2_ROOT`).
 
 ## 4. One-time build (ROS 2)
 
@@ -86,6 +94,20 @@ copy). The simulation profile `robots/go2_sim` **reuses** Go2's files through
 copy under `go2_sim`.
 
 ## 5. Start the simulation
+
+### Option A — Bilingual Web Console (Recommended, `v0.2.0`+)
+
+```bash
+cd MT-Real2Sim-Tutorial
+python3 webui/server.py --port 8766
+```
+
+Open `http://127.0.0.1:8766` in your browser (supports **EN / 中文** switching):
+1. Select a scene (e.g. `go2_inspection_rm_62`), robot (`Go2` or `RoboMaster`), and mode **`ONS2 Navigation`**.
+2. Optionally pick a custom spawn `(X, Y, Yaw)` on the 2D map and click **Launch**.
+3. Pick waypoints on the map and click **Start Continuous Mission**, or inspect live 3D colored point clouds, depth, and RGB in Foxglove (`ws://localhost:8765`).
+
+### Option B — Command Line
 
 ```bash
 cd MT-Real2Sim-Tutorial

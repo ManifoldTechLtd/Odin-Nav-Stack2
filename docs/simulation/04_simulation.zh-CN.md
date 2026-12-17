@@ -1,10 +1,21 @@
 # 在 Isaac Sim 中运行 ONS2（MT-Real2Sim）
 
-本文是"仿真器运行 ONS2"的唯一使用文档来源。仿真器仓库为
-[MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)，集成资产位于
-其 `integrations/ons2/` 目录。
+> **无需拥有真实机器人**：使用配套开源 Isaac Sim 6.2 仿真器（[MT-Real2Sim-Tutorial `v0.2.0`](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)），无需实体硬件即可在 1:1 照片级 3DGS 场景中一键部署、测试与调优整套 ONS2 导航与避障算法。仓库默认自带 **RM 比赛场地 `.usdz`**（包含楼梯、平地、斜坡、障碍物等典型地形），开箱即可上手。
 
-> 状态：ROS 2（Jazzy）已端到端验证（3 航点、5 航点任务均 `COMPLETED`）。
+本文是“仿真器运行 ONS2”的唯一使用文档来源。
+
+### 仿真器仓库与配套文档链接
+
+| 资源 | 链接 |
+|---|---|
+| 仿真器主仓库（`master` / `v0.2.0`） | <https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial> |
+| 仿真器快速上手与系统架构（中文 / EN） | [README.zh-CN.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/README.zh-CN.md) · [README.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/README.md) |
+| ROS 话题与 TF 接口契约（含无 ONS2 直连自定义算法） | [simulation-interface.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/simulation-interface.md) |
+| Q9000 + MindCloudX AI 扫描建场教程 | [q9000-scanning-guide.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/q9000-scanning-guide.md) |
+| 更换机器人与车型参数手册 | [robot-customization.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/robot-customization.md) |
+| 场景转换、调参与维护排障文档 | [tuning-and-maintenance.md](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/tuning-and-maintenance.md) |
+
+> 状态：ROS 2（Jazzy）已在 Isaac Sim 6.2（`MT-Real2Sim v0.2.0`，支持 Go2 四足与 RoboMaster 哨兵差速车）完成端到端验证，多航点巡检任务均 `COMPLETED`。
 > 仿真器的 ROS 1（Noetic）桥已支持 odin 帧布局；Noetic 侧启动脚本与 NeuPAN Python 3.10
 > sidecar 尚未验证。
 
@@ -48,10 +59,10 @@ TF 链与真机 Go2 一致：`map→odom→imu→odin1_base_link→base_link`。
 
 ## 3. 前置条件
 
-* 仿真器 `v2` 分支（或集成分支）与 Isaac 镜像 `r2s2r-isaac:5.1.0`。
-* 场景目录（包含 `office_0923.usdz`，不随仓库分发，通过 `DATASET_DIR` 指定）。
-* Docker + NVIDIA container toolkit。
-* ONS2 仓库与本仓库同级（默认 `../Odin-Nav-Stack2`，可用 `--ons2-root` 覆盖）。
+* 仿真器仓库 [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)（`master` / `v0.2.0`+）与 Isaac Sim 6.2 镜像 `r2s2r-isaac:6.2.0`（已在 NVIDIA RTX 5080 实测通过，其他支持 Isaac Sim 6.2 的 NVIDIA RTX 显卡均可运行）。
+* 场景资产目录 `DATASET_DIR`：可直接用默认自带的 **RM 比赛场地**（`inspection_rm_v2_gaussroot.usdz`，包含楼梯、平地、斜坡、障碍物），也可用 **留形科技 Q9000 + MindCloudX AI** 扫描自己的场地一键转换（见[扫图教程](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial/blob/master/docs/q9000-scanning-guide.md)）。
+* Docker + Docker Compose v2 + `nvidia-container-toolkit`。
+* ONS2 仓库（本仓库）与仿真器同级存放（默认 `../Odin-Nav-Stack2`，或通过 `ONS2_ROOT` 指定）。
 
 ## 4. 一次性构建（ROS 2）
 
@@ -77,6 +88,20 @@ Go2 的同一份文件（`local_planner.backends.neupan.config: ../go2/neupan/co
 不要再在 `go2_sim` 下复制第四套。
 
 ## 5. 启动
+
+### 方式一：中英文 Web 控制台一键启动（推荐，`v0.2.0`+）
+
+```bash
+cd MT-Real2Sim-Tutorial
+python3 webui/server.py --port 8766
+```
+
+浏览器打开 `http://127.0.0.1:8766`（右上角支持 **中文 / EN** 切换）：
+1. 选择场景（如 `go2_inspection_rm_62`）、机器人（`Go2` 或 `RoboMaster`）与模式 **`ONS2 导航`**；
+2. 可选在地图上选点填入自定义启动起点 `(X, Y, Yaw)`，点击 **「一键启动」**；
+3. 在地图上选航点后点击 **「开始连续任务」** 即可运行 ONS2 自主导航，并在 Foxglove（`ws://localhost:8765`）实时查看彩色点云、深度图与 RGB。
+
+### 方式二：命令行启动
 
 ```bash
 cd MT-Real2Sim-Tutorial

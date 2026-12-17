@@ -29,6 +29,7 @@
 - **Multi-waypoint autonomous patrol** with dynamic obstacle avoidance and remote monitoring
 - **Natural-language control** and **Vision-Language Model (VLM)** scene understanding
 - **Dual runtime**: the same codebase runs on **ROS1 Noetic** and **ROS2 Jazzy**
+- **No physical robot required**: run the full ONS2 stack out of the box in our companion Isaac Sim 6.2 simulator ([MT-Real2Sim v0.2.0](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)) with a built-in RM competition arena (stairs, flat ground, slopes, obstacles) — see the [Simulation Guide](docs/simulation/04_simulation.md)
 
 <p align="center">
   <strong>3D Navigation Demo</strong><br>
@@ -59,6 +60,8 @@ https://github.com/user-attachments/assets/ad3a9367-d073-468c-be99-118aa2e0c04f
 
 ## 1.2 What's New
 
+- **[2026-12-17] Isaac Sim 6.2 Simulator Support (`MT-Real2Sim v0.2.0`) — No Physical Robot Required**  
+  Deploy and validate the full ONS2 navigation stack directly in photorealistic 3DGS environments with zero hardware: bilingual Web Console (`:8766`), one-click Go2 / RoboMaster switching, Odin1 colored point cloud + depth perception, and a built-in RM competition arena (stairs, flat ground, slopes, obstacles). See the [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) repository and our [Simulation Guide](docs/simulation/04_simulation.md).
 - **[2026-11-26] ONS2 now runs in the Isaac Sim simulator — build and verify algorithms with no robot on hand**  
   The whole navigation stack is adapted to the Real2Sim bridges, so planning, control and task flows can be developed and validated entirely in simulation before touching hardware. See the [simulation guide](docs/simulation/04_simulation.md) and the [Real2Sim tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial).
 - **[2026-11-20] Built-in ONS2 Web Control Console (`:18090`)**  
@@ -111,10 +114,7 @@ and tuning therefore produce the same nodes with the same parameters, and topics
 actions and the map format are unchanged. The simulation profile and script are separate
 files that no real-robot launcher references, and the ROS 1 workspace is untouched.
 
-**Simulation:** bring up the simulator bridge, then start the stack with
-`scripts/ons2_sim_ros2.sh --map <sim>.yaml`; every node runs with `use_sim_time` enabled so
-TF and timers follow `/clock`. Build, launch, waypoint, console and troubleshooting steps are
-in [04 · Simulation](docs/simulation/04_simulation.md).
+**Simulation (no physical robot required):** clone [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) (`v0.2.0`, Isaac Sim 6.2) and launch the simulator + ONS2 in one click from its bilingual Web Console (`:8766`) on the included RM competition arena (stairs, flat ground, slopes, obstacles), or start manually with `scripts/ons2_sim_ros2.sh --map <sim>.yaml` (`use_sim_time:=true`). Full setup, links, waypoint control, and troubleshooting are in [04 · Simulation](docs/simulation/04_simulation.md).
 
 # 2. Supported Platforms
 
