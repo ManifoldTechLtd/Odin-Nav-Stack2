@@ -59,35 +59,22 @@ https://github.com/user-attachments/assets/ad3a9367-d073-468c-be99-118aa2e0c04f
 
 ## 1.2 新增内容
 
-- **[2026-12-17] 新增 Isaac Sim 6.2 仿真器支持（`MT-Real2Sim v0.2.0`）——无需拥有真实机器人，一键运行 ONS2**  
-  配套 [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) 开源仿真器，支持中英文 Web 控制台（`:8766`）一键启动、Go2 四足 / RoboMaster 差速车切换、Odin1 彩色点云与深度感知闭环，并默认自带含楼梯、平地、斜坡、障碍物的 RM 比赛场地 `.usdz`。完整接入与使用文档见 [04 · 仿真指南](docs/simulation/04_simulation.zh-CN.md)。
-- **[2026-11-26] ONS2 完成与 Isaac Sim 仿真器适配——没有机器人也能在仿真中跑算法**  
-  整套导航栈已完成对 Real2Sim 桥接的适配，规划、控制与任务流程都可以先在仿真中开发和验证，再上实机。详见[仿真指南](docs/simulation/04_simulation.zh-CN.md) 与 [Real2Sim 教程](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)。
-- **[2026-11-20] 内置 ONS2 Web 控制端（`:18090`）**  
-  在浏览器中一键启停导航栈、切换 `NeuPAN / SRU` 策略、全局地图选点下发任务、遥控接管、高帧率相机监看及按预设在线录包。详见 [ONS2 Web 控制端指南](docs/web_console.zh-CN.md)。
-- **[2026-11-20] 目标被挡就近到达与近障丝滑避让**  
-  目标航点被障碍物占据时自动就近停靠在膨胀层外安全点并算作到达，同时消除近距动态避障摆头与卡膨胀层死锁。
-- **[2026-11-10] 规划速度大幅提升**  
-  即使在低算力平台上也能显著加快规划速度，运动执行更加平滑，避障更加敏捷。  
-  具体修改和实测收益，见 [NeuPAN 优化说明](docs/neuPAN_optimisation.zh-CN.md)。
-- **[2026-11-09] 升级版 VLM，支持接入自有模型**  
-  可在你自己的工作站上连接更强大的视觉语言模型，实现更丰富的场景理解。  
-  参见 [Odin-perception](https://github.com/ManifoldTechLtd/Odin-perception) 教程，内有网页链接与文档说明。
-- **[2026-11-09] 端到端，完全开源**  
-  完整的巡检工作流——从仿真到实机、从算法到监控平台。真实世界到仿真世界，参见 [Real2Sim 教程](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)。
-- **[2026-11-09] Odin RTK融合导航**  
-  使用Odin和RTK快速完成配置，可完整实现基于经纬度的导航，以及扩展更多的使用场景。
-- **[2026-11-09] 插件化架构**  
-  整个导航栈围绕插件化设计构建，可轻松接入自定义规划器。
-- **更多功能即将推出**  
-  后续版本将持续带来更多新能力。
+- **[2026-12-17] Isaac Sim 6.2 仿真器支持（`MT-Real2Sim v0.2.0`）**：无需拥有真实机器人，通过中英文 Web 控制台在自带 RM 比赛场中一键运行 ONS2（[仿真器仓库](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) · [仿真指南](docs/simulation/04_simulation.zh-CN.md)）。
+- **[2026-11-26] Real2Sim 仿真桥接适配**：完成 ONS2 ROS 2 启动与航点控制台适配，支持端到端仿真验证（[仿真指南](docs/simulation/04_simulation.zh-CN.md)）。
+- **[2026-11-20] 内置 ONS2 Web 控制端（`:18090`）**：浏览器一键启停、`NeuPAN`/`SRU` 切换、地图选点、遥控、视频监看与录包（[指南](docs/web_console.zh-CN.md)）。
+- **[2026-11-20] 目标被挡就近到达与近障平滑避让**：目标点被占据时自动停靠膨胀层外安全点，并消除近距动态避障摆头。
+- **[2026-11-10] NeuPAN 规划大幅提速**：显著降低低算力平台规划耗时，运动与避障更平滑敏捷（[优化说明](docs/neuPAN_optimisation.zh-CN.md)）。
+- **[2026-11-09] 升级版 VLM 接入**：支持连接自有视觉语言模型，实现更丰富的场景理解（[Odin-perception](https://github.com/ManifoldTechLtd/Odin-perception)）。
+- **[2026-11-09] 端到端全链路开源**：覆盖 Real2Sim 仿真、机载导航与远程监控的完整开源巡检流程（[MT-Real2Sim](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)）。
+- **[2026-11-09] Odin RTK 融合导航**：快速配置 Odin1 + RTK，支持基于经纬度的全局导航。
+- **[2026-11-09] 插件化架构**：模块化规划器插件设计，便于快速接入自定义导航算法。
 
 ## 1.3 相关工作
 
+- **[MT-Real2Sim 仿真器（`MT-Real2Sim-Tutorial` v0.2.0）](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)** —— 配套 Isaac Sim 6.2 Real2Sim 开源仿真器，**无需实体机器人**即可一键运行 ONS2（自带 RM 比赛场、Go2/RoboMaster 切换、双语 Web 控制台及 Q9000 + MindCloudX AI 建场；详见[04 · 仿真指南](docs/simulation/04_simulation.zh-CN.md)）。
 - **[Odin-Nav-Stack](https://github.com/ManifoldTechLtd/Odin-Nav-Stack)** —— 本项目所基于的 ROS1 开源导航栈。
 - **[SRU × Odin1: Mapless Navigation with Spatially-Enhanced Recurrent Memory](https://github.com/ManifoldTechLtd/SRU-Odin)** —— Odin1 上的无地图导航（SRU 后端）。
 - **[NeuPAN（ManifoldTech 分支）](https://github.com/ManifoldTechLtd/NeuPAN)** —— ONS2 使用的局部规划器，带 ROS 封装。
-- **[ManifoldTech Real2Sim 教程](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)** —— 使用 Q9000 将真实世界转换为 Isaac Sim 中的仿真环境。
 - **[odin_ros_driver](https://github.com/manifoldsdk/odin_ros_driver)** 与 [Odin1 wiki](https://manifoldtechltd.github.io/wiki/Odin1/Cover.html) —— Odin1 驱动与文档。
 - **[Odin RTK](https://github.com/ManifoldTechLtd/Odin-RTK)** —— Odin RTK Fusion，把 Odin SLAM 里程计与 RTK/GNSS 的 GGA 数据融合，输出带全局参考的位姿。
 - **[Odin Perception](https://github.com/ManifoldTechLtd/Odin-perception)** —— ONS2 的端侧巡检感知组件：把一帧图像交给视觉模型，按结构化检查清单输出可判定的结论（yes/no、状态、计数、读字、描述），并保留证据图与耗时。

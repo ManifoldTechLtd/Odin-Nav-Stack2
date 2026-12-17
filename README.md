@@ -60,35 +60,22 @@ https://github.com/user-attachments/assets/ad3a9367-d073-468c-be99-118aa2e0c04f
 
 ## 1.2 What's New
 
-- **[2026-12-17] Isaac Sim 6.2 Simulator Support (`MT-Real2Sim v0.2.0`) — No Physical Robot Required**  
-  Deploy and validate the full ONS2 navigation stack directly in photorealistic 3DGS environments with zero hardware: bilingual Web Console (`:8766`), one-click Go2 / RoboMaster switching, Odin1 colored point cloud + depth perception, and a built-in RM competition arena (stairs, flat ground, slopes, obstacles). See the [MT-Real2Sim-Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) repository and our [Simulation Guide](docs/simulation/04_simulation.md).
-- **[2026-11-26] ONS2 now runs in the Isaac Sim simulator — build and verify algorithms with no robot on hand**  
-  The whole navigation stack is adapted to the Real2Sim bridges, so planning, control and task flows can be developed and validated entirely in simulation before touching hardware. See the [simulation guide](docs/simulation/04_simulation.md) and the [Real2Sim tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial).
-- **[2026-11-20] Built-in ONS2 Web Control Console (`:18090`)**  
-  Start/stop the stack, switch `NeuPAN` / `SRU` policies, pick waypoints on the live PGM map, teleop, stream compressed video, and record preset bags directly in the browser. See the [ONS2 Web Console Guide](docs/web_console.md).
-- **[2026-11-20] Blocked-Goal Adaptive Arrival & Smooth Dynamic Avoidance**  
-  Occupied waypoints automatically relocate to the nearest reachable spot outside the obstacle's inflation shell and count as arrived, paired with smoother close-range dynamic obstacle bypassing.
-- **[2026-11-10] Dramatically faster planning**  
-  Plans substantially faster even on low-compute platforms, with smoother execution and nimbler obstacle avoidance.  
-  See the [NeuPAN optimisation notes](docs/neuPAN_optimisation.md) for what was changed and the measured gains.
-- **[2026-11-09] Upgraded VLM, bring your own model**  
-  Connect a more capable vision-language model to your own workstation for richer scene understanding.  
-  See the [Odin-perception](https://github.com/ManifoldTechLtd/Odin-perception) tutorial for web links and documentation.
-- **[2026-11-09] End-to-end, fully open source**  
-  A complete inspection workflow — simulation to real robots, algorithms to the monitoring platform, real world to simulated world. See the [Real2Sim tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial).
-- **[2026-11-09] Odin RTK fusion navigation**  
-  Configure Odin with RTK in minutes to get full latitude/longitude-based navigation and open up further use cases.
-- **[2026-11-09] Plugin architecture**  
-  The stack is built around a plugin-based design, making it straightforward to integrate custom planners.
-- **More on the way**  
-  Further capabilities will land in upcoming releases.
+- **[2026-12-17] Isaac Sim 6.2 Simulator (`MT-Real2Sim v0.2.0`)**: Run the full ONS2 stack with no physical robot on the bundled RM arena via the bilingual Web Console ([Simulator](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial) · [Guide](docs/simulation/04_simulation.md)).
+- **[2026-11-26] Real2Sim Bridge Adaptation**: Adapted ONS2 ROS 2 launch and waypoint console for end-to-end simulation validation ([Guide](docs/simulation/04_simulation.md)).
+- **[2026-11-20] Built-in ONS2 Web Console (`:18090`)**: Browser UI for stack control, `NeuPAN`/`SRU` switching, map waypoint picking, teleop, video streaming, and bag recording ([Guide](docs/web_console.md)).
+- **[2026-11-20] Blocked-Goal Adaptive Arrival & Smooth Avoidance**: Relocates occupied goals outside obstacle inflation shells and smooths close-range dynamic obstacle bypassing.
+- **[2026-11-10] Faster NeuPAN Planning**: Significantly reduced planning latency on low-compute platforms with smoother obstacle avoidance ([Notes](docs/neuPAN_optimisation.md)).
+- **[2026-11-09] Bring-Your-Own VLM**: Plug in custom vision-language models for richer scene understanding ([Odin-perception](https://github.com/ManifoldTechLtd/Odin-perception)).
+- **[2026-11-09] End-to-End Open-Source Workflow**: Complete open-source pipeline spanning Real2Sim simulation, onboard navigation, and monitoring ([MT-Real2Sim](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)).
+- **[2026-11-09] Odin RTK Fusion Navigation**: Quick Odin1 + RTK setup enabling global lat/lon navigation.
+- **[2026-11-09] Plugin Architecture**: Modular planner plugin design for integrating custom navigation algorithms.
 
 ## 1.3 Related Work
 
+- **[MT-Real2Sim Simulator (`MT-Real2Sim-Tutorial` v0.2.0)](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)** — Companion Isaac Sim 6.2 Real2Sim simulator for running ONS2 with **no physical robot required** (bundled RM arena, Go2/RoboMaster switching, bilingual Web Console, Q9000 + MindCloudX AI scene building; see [04 · Simulation](docs/simulation/04_simulation.md)).
 - **[Odin-Nav-Stack](https://github.com/ManifoldTechLtd/Odin-Nav-Stack)** — The ROS1-based open-source navigation stack that this project builds on.
 - **[SRU × Odin1: Mapless Navigation with Spatially-Enhanced Recurrent Memory](https://github.com/ManifoldTechLtd/SRU-Odin)** — Mapless navigation on Odin1 (the SRU backend).
 - **[NeuPAN (ManifoldTech fork)](https://github.com/ManifoldTechLtd/NeuPAN)** — The local planner used by ONS2, with a ROS wrapper.
-- **[ManifoldTech Real2Sim Tutorial](https://github.com/ManifoldTechLtd/MT-Real2Sim-Tutorial)** — Transform the real world into a simulated environment in Isaac Sim using Q9000.
 - **[odin_ros_driver](https://github.com/manifoldsdk/odin_ros_driver)** and the [Odin1 wiki](https://manifoldtechltd.github.io/wiki/Odin1/Cover.html) — Odin1 driver and documentation.
 - **[Odin RTK](https://github.com/ManifoldTechLtd/Odin-RTK)** — Odin RTK Fusion: fuses Odin SLAM odometry with RTK/GNSS GGA data to output globally referenced poses.
 - **[Odin Perception](https://github.com/ManifoldTechLtd/Odin-perception)** — the on-device inspection perception component for ONS2: feed one image to a vision model and get decidable verdicts against a structured checklist (yes/no, state, count, read-text, describe), with evidence image and latency.
